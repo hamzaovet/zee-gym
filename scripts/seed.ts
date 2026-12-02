@@ -230,26 +230,26 @@ async function main() {
     defaultWomenPlanId = firstWomen?.id || "";
   }
 
-  // 4. Supplements & ZEE Cafe Corner Products
+  // 4. Supplements & ZEE Cafe Corner Products (With Studio Images)
   const productsSeed = [
-    { code: "SUP-101", name: "سكوب واي بروتين أيزوليت (Iso Whey)", category: "SUPPLEMENTS", price: 65, cost: 40, stockQuantity: 80 },
-    { code: "SUP-102", name: "سكوب كرياتين مونوهيدرات نقي", category: "SUPPLEMENTS", price: 35, cost: 20, stockQuantity: 90 },
-    { code: "SUP-103", name: "جرعة طاقة قبل التمرين (Pre-Workout)", category: "SUPPLEMENTS", price: 45, cost: 25, stockQuantity: 60 },
-    { code: "SUP-104", name: "عبوة Gold Whey Protein (كامل)", category: "SUPPLEMENTS", price: 2450, cost: 2000, stockQuantity: 10 },
-    { code: "CAF-201", name: "مياه معدنية باردة 600 مل", category: "DRINKS", price: 10, cost: 5, stockQuantity: 200 },
-    { code: "CAF-202", name: "قهوة إسبريسو دبل / بلاك كوفي", category: "DRINKS", price: 30, cost: 12, stockQuantity: 120 },
-    { code: "CAF-203", name: "آيس كوفي بروتين شيك", category: "DRINKS", price: 75, cost: 42, stockQuantity: 45 },
-    { code: "CAF-204", name: "مشروب طاقة ومياه فوارة بالليمون", category: "DRINKS", price: 40, cost: 22, stockQuantity: 70 },
-    { code: "SNK-301", name: "بسكوت شوفان بالعسل والمكسرات (2 قطعة)", category: "SNACKS", price: 25, cost: 13, stockQuantity: 65 },
-    { code: "SNK-302", name: "بروتين بار شوكولاتة (20 جم بروتين)", category: "SNACKS", price: 55, cost: 34, stockQuantity: 50 },
-    { code: "SNK-303", name: "كوكيز دايت بالشوفان والكاكاو", category: "SNACKS", price: 35, cost: 18, stockQuantity: 55 },
-    { code: "ACC-401", name: "شيكر ZEE GYM الرياضي الاحترافي", category: "ACCESSORIES", price: 140, cost: 75, stockQuantity: 25 },
+    { code: "SUP-101", name: "سكوب واي بروتين أيزوليت (Iso Whey)", category: "SUPPLEMENTS", price: 65, cost: 40, stockQuantity: 80, imageUrl: "/images/products/whey-tub.jpg" },
+    { code: "SUP-102", name: "سكوب كرياتين مونوهيدرات نقي", category: "SUPPLEMENTS", price: 35, cost: 20, stockQuantity: 90, imageUrl: "/images/products/creatine.jpg" },
+    { code: "SUP-103", name: "جرعة طاقة قبل التمرين (Pre-Workout)", category: "SUPPLEMENTS", price: 45, cost: 25, stockQuantity: 60, imageUrl: "/images/products/preworkout.jpg" },
+    { code: "SUP-104", name: "عبوة Gold Whey Protein (كامل)", category: "SUPPLEMENTS", price: 2450, cost: 2000, stockQuantity: 10, imageUrl: "/images/products/whey-tub.jpg" },
+    { code: "CAF-201", name: "مياه معدنية باردة 600 مل", category: "DRINKS", price: 10, cost: 5, stockQuantity: 200, imageUrl: "/images/products/water.jpg" },
+    { code: "CAF-202", name: "قهوة إسبريسو دبل / بلاك كوفي", category: "DRINKS", price: 30, cost: 12, stockQuantity: 120, imageUrl: "/images/products/espresso.jpg" },
+    { code: "CAF-203", name: "آيس كوفي بروتين شيك", category: "DRINKS", price: 75, cost: 42, stockQuantity: 45, imageUrl: "/images/products/iced-coffee.jpg" },
+    { code: "CAF-204", name: "مشروب طاقة ومياه فوارة بالليمون", category: "DRINKS", price: 40, cost: 22, stockQuantity: 70, imageUrl: "/images/products/energy-drink.jpg" },
+    { code: "SNK-301", name: "بسكوت شوفان بالعسل والمكسرات (2 قطعة)", category: "SNACKS", price: 25, cost: 13, stockQuantity: 65, imageUrl: "/images/products/oat-cookies.jpg" },
+    { code: "SNK-302", name: "بروتين بار شوكولاتة (20 جم بروتين)", category: "SNACKS", price: 55, cost: 34, stockQuantity: 50, imageUrl: "/images/products/cookies-bar.jpg" },
+    { code: "SNK-303", name: "كوكيز دايت بالشوفان والكاكاو", category: "SNACKS", price: 35, cost: 18, stockQuantity: 55, imageUrl: "/images/products/oat-cookies.jpg" },
+    { code: "ACC-401", name: "شيكر ZEE GYM الرياضي الاحترافي", category: "ACCESSORIES", price: 140, cost: 75, stockQuantity: 25, imageUrl: "/images/products/shaker.jpg" },
   ];
 
   for (const p of productsSeed) {
     await prisma.product.upsert({
       where: { code: p.code },
-      update: { name: p.name, price: p.price, stockQuantity: p.stockQuantity, isActive: true },
+      update: { name: p.name, price: p.price, stockQuantity: p.stockQuantity, imageUrl: p.imageUrl, isActive: true },
       create: { ...p, minStockAlert: 10, isActive: true },
     });
   }

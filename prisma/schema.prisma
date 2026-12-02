@@ -61,6 +61,7 @@ model Member {
   workoutPlans    WorkoutDietPlan[]
   chatMessages    ChatMessage[]
   sales           Sale[]
+  orders          MemberOrder[]
 }
 
 // ----------------------------------------------------
@@ -234,6 +235,7 @@ model Product {
   createdAt       DateTime               @default(now())
 
   saleItems       SaleItem[]
+  orderItems      MemberOrderItem[]
 }
 
 // ----------------------------------------------------
@@ -311,4 +313,34 @@ model GymSettings {
   systemLocked    Boolean                @default(false)
   lockMessage     String                 @default("المنظومة متوقفة مؤقتاً للصيانة من قِبل الإدارة العليا")
   updatedAt       DateTime               @updatedAt
+}
+
+// ----------------------------------------------------
+// 16. AUTHENTICATED MEMBER CAFE & SUPPLEMENTS ORDERS (طلبات المشتركين)
+// ----------------------------------------------------
+model MemberOrder {
+  id              String                 @id @default(cuid())
+  orderNumber     String                 @unique
+  memberId        String
+  member          Member                 @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  total           Float
+  status          String                 @default("PENDING") // PENDING, PREPARING, READY, COMPLETED, CANCELLED
+  paymentMethod   String                 @default("CASH_ON_PICKUP") // CASH_ON_PICKUP, CARD, WALLET
+  pickupNote      String?
+  handledByName   String?
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  items           MemberOrderItem[]
+}
+
+model MemberOrderItem {
+  id              String                 @id @default(cuid())
+  orderId         String
+  order           MemberOrder            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId       String
+  product         Product                @relation(fields: [productId], references: [id], onDelete: Restrict)
+  quantity        Int
+  unitPrice       Float
+  total           Float
 }

@@ -7,7 +7,6 @@ import {
   ShoppingCart,
   Plus,
   Minus,
-  Trash2,
   Receipt,
   Wallet,
   PackagePlus,
@@ -15,6 +14,10 @@ import {
   ShoppingBag,
   ArrowUpCircle,
   ArrowDownCircle,
+  CheckCircle2,
+  Clock,
+  RefreshCw,
+  User,
   X,
 } from "lucide-react";
 
@@ -27,6 +30,7 @@ interface PosCafeTreasuryProps {
 export default function PosCafeTreasuryTab({ mode, staffUser, members }: PosCafeTreasuryProps) {
   const [products, setProducts] = useState<any[]>([]);
   const [recentSales, setRecentSales] = useState<any[]>([]);
+  const [memberOrders, setMemberOrders] = useState<any[]>([]);
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const [cart, setCart] = useState<Array<{ product: any; quantity: number }>>([]);
   const [selectedMemberId, setSelectedMemberId] = useState("");
@@ -38,6 +42,7 @@ export default function PosCafeTreasuryTab({ mode, staffUser, members }: PosCafe
     price: "",
     cost: "",
     stockQuantity: "20",
+    imageUrl: "",
   });
 
   // Treasury State
@@ -52,11 +57,14 @@ export default function PosCafeTreasuryTab({ mode, staffUser, members }: PosCafe
   });
 
   const loadPos = async () => {
-    const res = await fetch("/api/pos");
-    const data = await res.json();
-    if (data.success) {
-      setProducts(data.products || []);
-      setRecentSales(data.recentSales || []);
+    const [pRes, oRes] = await Promise.all([fetch("/api/pos"), fetch("/api/orders")]);
+    const [pData, oData] = await Promise.all([pRes.json(), oRes.json()]);
+    if (pData.success) {
+      setProducts(pData.products || []);
+      setRecentSales(pData.recentSales || []);
+    }
+    if (oData.success) {
+      setMemberOrders(oData.orders || []);
     }
   };
 
@@ -125,6 +133,25 @@ export default function PosCafeTreasuryTab({ mode, staffUser, members }: PosCafe
     }
   };
 
+  const handleOrderStatus = async (orderId: string, status: string) => {
+    const res = await fetch("/api/orders", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        orderId,
+        status,
+        handledByName: staffUser.name,
+      }),
+    });
+    const data = await res.json();
+    if (data.success) {
+      loadPos();
+      loadTreasury();
+    } else {
+      alert(data.error || "تعذر تحديث حالة الطلب");
+    }
+  };
+
   const handleAddProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     const res = await fetch("/api/products", {
@@ -135,7 +162,7 @@ export default function PosCafeTreasuryTab({ mode, staffUser, members }: PosCafe
     const data = await res.json();
     if (data.success) {
       setShowAddProduct(false);
-      setNewProd({ name: "", category: "DRINKS", price: "", cost: "", stockQuantity: "20" });
+      setNewProd({ name: "", category: "DRINKS", price: "", cost: "", stockQuantity: "20", imageUrl: "" });
       loadPos();
     } else {
       alert(data.error || "خطأ في إضافة المنتج");
@@ -162,176 +189,273 @@ export default function PosCafeTreasuryTab({ mode, staffUser, members }: PosCafe
     const filtered = products.filter((p) =>
       categoryFilter === "ALL" ? true : p.category === categoryFilter
     );
+    const activeOrders = memberOrders.filter((o) => o.status !== "COMPLETED" && o.status !== "CANCELLED");
 
     return (
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Catalog */}
-        <div className="lg:col-span-8 space-y-4">
-          <div className="bg-white border border-slate-200 rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-            <div className="flex flex-wrap gap-2">
-              {[
-                { key: "ALL", label: "الكل" },
-                { key: "SUPPLEMENTS", label: "💊 المكملات" },
-                { key: "DRINKS", label: "☕ مشروبات ومياه" },
-                { key: "SNACKS", label: "🍪 بسكوت وسناكس" },
-                { key: "ACCESSORIES", label: "🧤 إكسسوارات" },
-              ].map((c) => (
-                <button
-                  key={c.key}
-                  type="button"
-                  onClick={() => setCategoryFilter(c.key)}
-                  className={`px-3 py-2 rounded-xl text-xs font-black border cursor-pointer transition ${
-                    categoryFilter === c.key
-                      ? "bg-slate-900 text-white border-slate-900"
-                      : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
-                  }`}
-                >
-                  {c.label}
-                </button>
-              ))}
-            </div>
+      <div className="space-y-6">
+        {/* Live Authenticated Member Orders Queue */}
+        <div className="bg-white border-2 border-emerald-200 rounded-3xl p-5 shadow-xs space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
+              <Clock size={16} className="text-emerald-600" />
+              <span>طلبات المشتركين الواردة للكافيه والمكملات ({activeOrders.length} قيد التنفيذ)</span>
+            </h3>
             <button
               type="button"
-              onClick={() => setShowAddProduct(true)}
-              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+              onClick={loadPos}
+              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+              title="تحديث الطلبات"
             >
-              <PackagePlus size={14} />
-              <span>صنف جديد</span>
+              <RefreshCw size={14} />
             </button>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {filtered.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => addToCart(p)}
-                className="bg-white border border-slate-200 hover:border-emerald-500 rounded-2xl p-4 text-right space-y-2 shadow-xs transition cursor-pointer flex flex-col justify-between"
-              >
-                <div className="flex items-center justify-between w-full">
-                  <span className="p-1.5 rounded-lg bg-slate-100 text-slate-700">
-                    {p.category === "SUPPLEMENTS" ? (
-                      <Pill size={14} className="text-sky-600" />
-                    ) : p.category === "DRINKS" ? (
-                      <Coffee size={14} className="text-amber-600" />
-                    ) : p.category === "SNACKS" ? (
-                      <Utensils size={14} className="text-orange-600" />
-                    ) : (
-                      <ShoppingBag size={14} className="text-emerald-600" />
-                    )}
-                  </span>
-                  <span className="text-[10px] font-bold text-slate-400">مخزون: {p.stockQuantity}</span>
-                </div>
-                <div className="text-xs font-black text-slate-900 leading-snug">{p.name}</div>
-                <div className="text-sm font-black text-emerald-700">{p.price} ج.م</div>
-              </button>
-            ))}
-          </div>
-
-          {/* Recent Sales */}
-          <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-3">
-            <h3 className="text-xs font-black text-slate-900 flex items-center gap-2">
-              <Receipt size={15} className="text-emerald-600" />
-              <span>أحدث فواتير الكافيه والمكملات ({recentSales.length})</span>
-            </h3>
-            <div className="space-y-2 max-h-48 overflow-y-auto">
-              {recentSales.map((s) => (
-                <div key={s.id} className="flex items-center justify-between text-xs bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
-                  <div>
-                    <span className="font-mono font-black text-slate-900">{s.saleNumber}</span>
-                    <span className="text-slate-500 mr-2">
-                      ({s.items?.map((it: any) => `${it.product?.name}×${it.quantity}`).join("، ")})
+          {activeOrders.length === 0 ? (
+            <p className="text-xs text-slate-500 bg-slate-50 rounded-2xl p-4 text-center">
+              لا توجد طلبات معلقة من المشتركين حالياً — أي طلب يرسله المتدرب من حسابه يظهر هنا فوراً!
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {activeOrders.map((ord) => (
+                <div key={ord.id} className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3 text-xs">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center">
+                        {ord.member?.photoUrl ? (
+                          <img src={ord.member.photoUrl} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <User size={16} className="text-slate-400" />
+                        )}
+                      </div>
+                      <div>
+                        <div className="font-black text-slate-900">{ord.member?.name}</div>
+                        <div className="text-[10px] font-mono text-emerald-700">
+                          {ord.member?.memberCode} • {ord.orderNumber}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-black text-[10px]">
+                      {ord.status === "PENDING" ? "جديد" : ord.status === "PREPARING" ? "يتجهز" : "جاهز"}
                     </span>
                   </div>
-                  <span className="font-black text-emerald-700">{s.paidAmount} ج.م</span>
+
+                  <div className="bg-white rounded-xl border border-slate-200 p-2.5 space-y-1">
+                    {ord.items?.map((it: any) => (
+                      <div key={it.id} className="flex justify-between font-bold">
+                        <span>{it.product?.name} × {it.quantity}</span>
+                        <span>{it.total} ج.م</span>
+                      </div>
+                    ))}
+                    {ord.pickupNote && (
+                      <div className="text-[11px] text-amber-700 font-bold pt-1 border-t border-slate-100">
+                        📝 {ord.pickupNote}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between font-black">
+                    <span className="text-emerald-700 text-sm">{ord.total} ج.م</span>
+                    <div className="flex gap-1.5">
+                      {ord.status === "PENDING" && (
+                        <button
+                          type="button"
+                          onClick={() => handleOrderStatus(ord.id, "PREPARING")}
+                          className="px-2.5 py-1.5 rounded-lg bg-sky-600 text-white font-black cursor-pointer"
+                        >
+                          تجهيز
+                        </button>
+                      )}
+                      {ord.status !== "READY" && (
+                        <button
+                          type="button"
+                          onClick={() => handleOrderStatus(ord.id, "READY")}
+                          className="px-2.5 py-1.5 rounded-lg bg-amber-500 text-white font-black cursor-pointer"
+                        >
+                          جاهز
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleOrderStatus(ord.id, "COMPLETED")}
+                        className="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-black inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <CheckCircle2 size={12} />
+                        <span>تسليم وتحصيل</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOrderStatus(ord.id, "CANCELLED")}
+                        className="px-2 py-1.5 rounded-lg bg-rose-100 text-rose-700 font-black cursor-pointer"
+                      >
+                        إلغاء
+                      </button>
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
-          </div>
+          )}
         </div>
 
-        {/* Cart Column */}
-        <div className="lg:col-span-4">
-          <div className="bg-white border-2 border-slate-200 rounded-3xl p-5 shadow-sm space-y-4 sticky top-20">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                <ShoppingCart size={16} className="text-emerald-600" />
-                <span>فاتورة الكافيه والمكملات</span>
-              </h3>
-              <span className="text-xs font-bold text-slate-500">{cart.length} أصناف</span>
-            </div>
-
-            <div className="space-y-2 max-h-60 overflow-y-auto">
-              {cart.length === 0 ? (
-                <p className="text-xs text-slate-400 text-center py-8">اضغط على أي منتج لإضافته للفاتورة</p>
-              ) : (
-                cart.map((c) => (
-                  <div key={c.product.id} className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs">
-                    <div>
-                      <div className="font-black text-slate-900">{c.product.name}</div>
-                      <div className="text-[11px] text-emerald-700 font-bold">
-                        {c.product.price * c.quantity} ج.م
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => updateCartQty(c.product.id, -1)}
-                        className="p-1 rounded-lg bg-white border border-slate-300 cursor-pointer"
-                      >
-                        <Minus size={12} />
-                      </button>
-                      <span className="font-black w-5 text-center">{c.quantity}</span>
-                      <button
-                        type="button"
-                        onClick={() => updateCartQty(c.product.id, 1)}
-                        className="p-1 rounded-lg bg-white border border-slate-300 cursor-pointer"
-                      >
-                        <Plus size={12} />
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-
-            <div className="space-y-2.5 pt-2 border-t border-slate-100 text-xs">
-              <select
-                value={selectedMemberId}
-                onChange={(e) => setSelectedMemberId(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 font-bold"
-              >
-                <option value="">عميل كاش (غير مسجل)</option>
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name} ({m.memberCode})
-                  </option>
+        {/* Standard Cashier POS */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-8 space-y-4">
+            <div className="bg-white border border-slate-200 rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { key: "ALL", label: "الكل" },
+                  { key: "SUPPLEMENTS", label: "💊 المكملات" },
+                  { key: "DRINKS", label: "☕ مشروبات ومياه" },
+                  { key: "SNACKS", label: "🍪 بسكوت وسناكس" },
+                  { key: "ACCESSORIES", label: "🧤 إكسسوارات" },
+                ].map((c) => (
+                  <button
+                    key={c.key}
+                    type="button"
+                    onClick={() => setCategoryFilter(c.key)}
+                    className={`px-3 py-2 rounded-xl text-xs font-black border cursor-pointer transition ${
+                      categoryFilter === c.key
+                        ? "bg-slate-900 text-white border-slate-900"
+                        : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                    }`}
+                  >
+                    {c.label}
+                  </button>
                 ))}
-              </select>
-
-              <select
-                value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 font-bold"
-              >
-                <option value="CASH">دفع نقدي (كاش)</option>
-                <option value="CARD">فيزا / بطاقة بنكية</option>
-                <option value="WALLET">محفظة إلكترونية / إنستاباي</option>
-              </select>
-
-              <div className="flex items-center justify-between text-base font-black pt-1">
-                <span>الإجمالي المستحق:</span>
-                <span className="text-emerald-700">{cartTotal} ج.م</span>
               </div>
-
               <button
                 type="button"
-                disabled={cart.length === 0}
-                onClick={handleCheckout}
-                className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs cursor-pointer disabled:opacity-50"
+                onClick={() => setShowAddProduct(true)}
+                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
               >
-                اعتماد البيع والترحيل للخزينة
+                <PackagePlus size={14} />
+                <span>صنف جديد</span>
               </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {filtered.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => addToCart(p)}
+                  className="bg-white border border-slate-200 hover:border-emerald-500 rounded-2xl overflow-hidden text-right shadow-xs transition cursor-pointer flex flex-col justify-between group"
+                >
+                  <div className="h-28 w-full bg-slate-100 overflow-hidden relative">
+                    <img
+                      src={p.imageUrl || "/images/hero-cafe.jpg"}
+                      alt={p.name}
+                      className="w-full h-full object-cover group-hover:scale-105 transition"
+                    />
+                    <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-md bg-slate-900/80 text-white text-[10px] font-black">
+                      {p.price} ج.م
+                    </span>
+                  </div>
+                  <div className="p-3 space-y-1 w-full">
+                    <div className="text-xs font-black text-slate-900 leading-snug">{p.name}</div>
+                    <div className="text-[10px] font-bold text-slate-400">مخزون: {p.stockQuantity}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            {/* Recent Sales */}
+            <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-3">
+              <h3 className="text-xs font-black text-slate-900 flex items-center gap-2">
+                <Receipt size={15} className="text-emerald-600" />
+                <span>أحدث فواتير الكافيه والمكملات ({recentSales.length})</span>
+              </h3>
+              <div className="space-y-2 max-h-48 overflow-y-auto">
+                {recentSales.map((s) => (
+                  <div key={s.id} className="flex items-center justify-between text-xs bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
+                    <div>
+                      <span className="font-mono font-black text-slate-900">{s.saleNumber}</span>
+                      <span className="text-slate-500 mr-2">
+                        ({s.items?.map((it: any) => `${it.product?.name}×${it.quantity}`).join("، ")})
+                      </span>
+                    </div>
+                    <span className="font-black text-emerald-700">{s.paidAmount} ج.م</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Cart Column */}
+          <div className="lg:col-span-4">
+            <div className="bg-white border-2 border-slate-200 rounded-3xl p-5 shadow-sm space-y-4 sticky top-20">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                  <ShoppingCart size={16} className="text-emerald-600" />
+                  <span>كاشير الكافيه والمكملات</span>
+                </h3>
+                <span className="text-xs font-bold text-slate-500">{cart.length} أصناف</span>
+              </div>
+
+              <div className="space-y-2 max-h-60 overflow-y-auto">
+                {cart.length === 0 ? (
+                  <p className="text-xs text-slate-400 text-center py-8">اضغط على أي منتج لإضافته للفاتورة</p>
+                ) : (
+                  cart.map((c) => (
+                    <div key={c.product.id} className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs">
+                      <div>
+                        <div className="font-black text-slate-900">{c.product.name}</div>
+                        <div className="text-[11px] text-emerald-700 font-bold">
+                          {c.product.price * c.quantity} ج.م
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button type="button" onClick={() => updateCartQty(c.product.id, -1)} className="p-1 rounded-lg bg-white border border-slate-300 cursor-pointer">
+                          <Minus size={12} />
+                        </button>
+                        <span className="font-black w-5 text-center">{c.quantity}</span>
+                        <button type="button" onClick={() => updateCartQty(c.product.id, 1)} className="p-1 rounded-lg bg-white border border-slate-300 cursor-pointer">
+                          <Plus size={12} />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="space-y-2.5 pt-2 border-t border-slate-100 text-xs">
+                <select
+                  value={selectedMemberId}
+                  onChange={(e) => setSelectedMemberId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 font-bold"
+                >
+                  <option value="">عميل كاش (غير مسجل)</option>
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name} ({m.memberCode})
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 font-bold"
+                >
+                  <option value="CASH">دفع نقدي (كاش)</option>
+                  <option value="CARD">فيزا / بطاقة بنكية</option>
+                  <option value="WALLET">محفظة إلكترونية / إنستاباي</option>
+                </select>
+
+                <div className="flex items-center justify-between text-base font-black pt-1">
+                  <span>الإجمالي المستحق:</span>
+                  <span className="text-emerald-700">{cartTotal} ج.م</span>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={cart.length === 0}
+                  onClick={handleCheckout}
+                  className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs cursor-pointer disabled:opacity-50"
+                >
+                  اعتماد البيع والترحيل للخزينة
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -364,6 +488,12 @@ export default function PosCafeTreasuryTab({ mode, staffUser, members }: PosCafe
                   <option value="SNACKS">بسكوت وسناكس بروتين</option>
                   <option value="ACCESSORIES">إكسسوارات الجيم</option>
                 </select>
+                <input
+                  placeholder="رابط الصورة (اختياري)"
+                  value={newProd.imageUrl}
+                  onChange={(e) => setNewProd({ ...newProd, imageUrl: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300"
+                />
                 <div className="grid grid-cols-3 gap-2">
                   <input
                     required

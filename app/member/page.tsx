@@ -20,6 +20,10 @@ import {
   Mail,
   KeyRound,
   User,
+  Coffee,
+  ShoppingCart,
+  Plus,
+  Minus,
 } from "lucide-react";
 import PwaInstallButton from "@/components/PwaInstallButton";
 import OrcaSignature from "@/components/OrcaSignature";
@@ -27,7 +31,14 @@ import OrcaSignature from "@/components/OrcaSignature";
 export default function MemberPortalPage() {
   const [member, setMember] = useState<any>(null);
   const [qrFallback, setQrFallback] = useState<string>("");
-  const [activeTab, setActiveTab] = useState<"CARD" | "INBODY" | "WORKOUT" | "ATTENDANCE" | "CHAT">("CARD");
+  const [activeTab, setActiveTab] = useState<"CARD" | "CAFE" | "INBODY" | "WORKOUT" | "ATTENDANCE" | "CHAT">("CARD");
+
+  // Cafe & Supplements Member Orders
+  const [cafeProducts, setCafeProducts] = useState<any[]>([]);
+  const [myOrders, setMyOrders] = useState<any[]>([]);
+  const [orderCart, setOrderCart] = useState<Array<{ product: any; quantity: number }>>([]);
+  const [orderNote, setOrderNote] = useState("");
+  const [orderMsg, setOrderMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Auth form states
   const [authMode, setAuthMode] = useState<"PASSWORD" | "OTP">("PASSWORD");
@@ -108,6 +119,16 @@ export default function MemberPortalPage() {
     fetch(`/api/chat?memberId=${member.id}&readerType=MEMBER`)
       .then((r) => r.json())
       .then((d) => d.success && setChatMessages(d.messages || []))
+      .catch(() => {});
+
+    fetch("/api/pos")
+      .then((r) => r.json())
+      .then((d) => d.success && setCafeProducts(d.products || []))
+      .catch(() => {});
+
+    fetch(`/api/orders?memberId=${member.id}`)
+      .then((r) => r.json())
+      .then((d) => d.success && setMyOrders(d.orders || []))
       .catch(() => {});
   }, [member]);
 
@@ -441,6 +462,7 @@ export default function MemberPortalPage() {
         <div className="flex flex-wrap gap-2 print:hidden">
           {[
             { id: "CARD", label: "كارت العضو والـ QR", icon: <QrCode size={15} /> },
+            { id: "CAFE", label: "الكافيه والمكملات (اطلب الآن)", icon: <Coffee size={15} /> },
             { id: "INBODY", label: "قياسات InBody", icon: <Activity size={15} /> },
             { id: "WORKOUT", label: "التمرين والتغذية", icon: <Dumbbell size={15} /> },
             { id: "ATTENDANCE", label: "سجل الحضور", icon: <Calendar size={15} /> },
@@ -757,6 +779,202 @@ export default function MemberPortalPage() {
                 <span>إرسال</span>
               </button>
             </form>
+          </div>
+        )}
+
+        {/* TAB 6: AUTHENTICATED MEMBER CAFE & SUPPLEMENTS ORDERING */}
+        {activeTab === "CAFE" && (
+          <div className="space-y-6">
+            {orderMsg && (
+              <div
+                className={`p-4 rounded-2xl text-xs font-bold border ${
+                  orderMsg.ok
+                    ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                    : "bg-rose-50 border-rose-200 text-rose-700"
+                }`}
+              >
+                {orderMsg.text}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                {cafeProducts.map((p) => {
+                  const qty = orderCart.find((i) => i.product.id === p.id)?.quantity || 0;
+                  return (
+                    <div
+                      key={p.id}
+                      className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-xs flex flex-col justify-between"
+                    >
+                      <div className="h-32 bg-slate-100 relative overflow-hidden">
+                        <img
+                          src={p.imageUrl || "/images/hero-cafe.jpg"}
+                          alt={p.name}
+                          className="w-full h-full object-cover"
+                        />
+                        <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-slate-900/85 text-white text-[11px] font-black">
+                          {p.price} ج.م
+                        </span>
+                      </div>
+                      <div className="p-3.5 space-y-2.5 flex-1 flex flex-col justify-between">
+                        <div className="text-xs font-black text-slate-900 leading-snug">{p.name}</div>
+                        {qty > 0 ? (
+                          <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-xl p-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setOrderCart((prev) =>
+                                  prev
+                                    .map((i) => (i.product.id === p.id ? { ...i, quantity: i.quantity - 1 } : i))
+                                    .filter((i) => i.quantity > 0)
+                                )
+                              }
+                              className="p-1.5 rounded-lg bg-white border border-emerald-200 cursor-pointer"
+                            >
+                              <Minus size={12} />
+                            </button>
+                            <span className="text-xs font-black text-emerald-800">{qty}</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setOrderCart((prev) =>
+                                  prev.map((i) => (i.product.id === p.id ? { ...i, quantity: i.quantity + 1 } : i))
+                                )
+                              }
+                              className="p-1.5 rounded-lg bg-emerald-600 text-white cursor-pointer"
+                            >
+                              <Plus size={12} />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={p.stockQuantity <= 0}
+                            onClick={() => {
+                              setOrderMsg(null);
+                              setOrderCart((prev) => [...prev, { product: p, quantity: 1 }]);
+                            }}
+                            className="w-full py-2 rounded-xl bg-slate-900 hover:bg-emerald-600 text-white text-xs font-black flex items-center justify-center gap-1 cursor-pointer disabled:opacity-40"
+                          >
+                            <ShoppingCart size={13} />
+                            <span>{p.stockQuantity > 0 ? "إضافة للطلب" : "نفذ"}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="lg:col-span-4 space-y-4">
+                <div className="bg-white border-2 border-slate-200 rounded-3xl p-5 space-y-3 shadow-sm">
+                  <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                    <ShoppingCart size={16} className="text-emerald-600" />
+                    <span>سلة طلباتي من الكافيه</span>
+                  </h3>
+                  {orderCart.length === 0 ? (
+                    <p className="text-xs text-slate-400 text-center py-6">اختر مشروبك أو مكملك من القائمة</p>
+                  ) : (
+                    <>
+                      <div className="space-y-2">
+                        {orderCart.map((c) => (
+                          <div key={c.product.id} className="flex justify-between text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                            <span className="font-bold">{c.product.name} × {c.quantity}</span>
+                            <span className="font-black text-emerald-700">{c.product.price * c.quantity} ج.م</span>
+                          </div>
+                        ))}
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="ملاحظات للكاشير (مثلاً: بدون سكر / بعد التمرين)"
+                        value={orderNote}
+                        onChange={(e) => setOrderNote(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs"
+                      />
+                      <div className="flex justify-between font-black text-sm pt-1">
+                        <span>الإجمالي:</span>
+                        <span className="text-emerald-700">
+                          {orderCart.reduce((s, c) => s + c.product.price * c.quantity, 0)} ج.م
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await fetch("/api/orders", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              memberId: member.id,
+                              memberCode: member.memberCode,
+                              phone: member.phone,
+                              items: orderCart.map((c) => ({ productId: c.product.id, quantity: c.quantity })),
+                              pickupNote: orderNote,
+                            }),
+                          });
+                          const d = await res.json();
+                          if (d.success) {
+                            setOrderMsg({ ok: true, text: d.message });
+                            setOrderCart([]);
+                            setOrderNote("");
+                            const refRes = await fetch(`/api/orders?memberId=${member.id}`);
+                            const refData = await refRes.json();
+                            if (refData.success) setMyOrders(refData.orders || []);
+                          } else {
+                            setOrderMsg({ ok: false, text: d.error || "فشل إرسال الطلب" });
+                          }
+                        }}
+                        className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer"
+                      >
+                        تأكيد وإرسال للكافيه الآن
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {/* Member Previous Orders */}
+                <div className="bg-white border border-slate-200 rounded-3xl p-5 space-y-3 shadow-xs">
+                  <h3 className="text-xs font-black text-slate-900">متابعة طلباتي ({myOrders.length})</h3>
+                  {myOrders.length === 0 ? (
+                    <p className="text-[11px] text-slate-400">لم تطلب من الكافيه بعد.</p>
+                  ) : (
+                    <div className="space-y-2 max-h-60 overflow-y-auto">
+                      {myOrders.map((ord) => (
+                        <div key={ord.id} className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                          <div className="flex justify-between font-black">
+                            <span className="font-mono">{ord.orderNumber}</span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] ${
+                                ord.status === "COMPLETED"
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : ord.status === "READY"
+                                  ? "bg-amber-100 text-amber-800"
+                                  : ord.status === "CANCELLED"
+                                  ? "bg-rose-100 text-rose-700"
+                                  : "bg-sky-100 text-sky-800"
+                              }`}
+                            >
+                              {ord.status === "PENDING"
+                                ? "تم الاستلام"
+                                : ord.status === "PREPARING"
+                                ? "جاري التجهيز"
+                                : ord.status === "READY"
+                                ? "جاهز للاستلام بالكافيه ✅"
+                                : ord.status === "COMPLETED"
+                                ? "تم التسليم"
+                                : "ملغي"}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-600">
+                            {ord.items?.map((it: any) => `${it.product?.name} × ${it.quantity}`).join("، ")} —{" "}
+                            <strong>{ord.total} ج.م</strong>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
         )}
       </main>
