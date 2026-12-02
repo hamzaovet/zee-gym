@@ -692,9 +692,15 @@ export default function OperationsAndSettingsTab({
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
             <input
-              placeholder="رقم الهاتف / الواتساب"
+              placeholder="رقم الهاتف"
               value={settingsForm.phone || ""}
               onChange={(e) => setSettingsForm({ ...settingsForm, phone: e.target.value })}
+              className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 font-bold"
+            />
+            <input
+              placeholder="رقم الواتساب (مثال: 201041497911)"
+              value={settingsForm.whatsapp || ""}
+              onChange={(e) => setSettingsForm({ ...settingsForm, whatsapp: e.target.value })}
               className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 font-bold"
             />
             <input
@@ -704,9 +710,21 @@ export default function OperationsAndSettingsTab({
               className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 font-bold"
             />
             <input
-              placeholder="رابط خريطة جوجل"
+              placeholder="رابط الخريطة (Maps URL)"
               value={settingsForm.googleMapsUrl || ""}
               onChange={(e) => setSettingsForm({ ...settingsForm, googleMapsUrl: e.target.value })}
+              className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300"
+            />
+            <input
+              placeholder="رابط الفيسبوك"
+              value={settingsForm.facebookUrl || ""}
+              onChange={(e) => setSettingsForm({ ...settingsForm, facebookUrl: e.target.value })}
+              className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300"
+            />
+            <input
+              placeholder="رابط الإنستجرام"
+              value={settingsForm.instagramUrl || ""}
+              onChange={(e) => setSettingsForm({ ...settingsForm, instagramUrl: e.target.value })}
               className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300"
             />
           </div>
@@ -725,25 +743,49 @@ export default function OperationsAndSettingsTab({
                 </button>
               </div>
               {menSlots.map((s, idx) => (
-                <div key={idx} className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-white p-2.5 rounded-xl border border-emerald-100 text-xs">
-                  <input
-                    value={s.days}
-                    onChange={(e) => {
-                      const next = [...menSlots];
-                      next[idx] = { ...next[idx], days: e.target.value };
-                      setMenSlots(next);
-                    }}
-                    className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 font-bold"
-                  />
-                  <input
-                    value={s.hours}
-                    onChange={(e) => {
-                      const next = [...menSlots];
-                      next[idx] = { ...next[idx], hours: e.target.value };
-                      setMenSlots(next);
-                    }}
-                    className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 font-mono"
-                  />
+                <div key={idx} className="space-y-2 bg-white p-3 rounded-xl border border-emerald-100 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      placeholder="الأيام"
+                      value={s.days}
+                      onChange={(e) => {
+                        const next = [...menSlots];
+                        next[idx] = { ...next[idx], days: e.target.value };
+                        setMenSlots(next);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 font-bold"
+                    />
+                    <input
+                      placeholder="الساعات"
+                      value={s.hours}
+                      onChange={(e) => {
+                        const next = [...menSlots];
+                        next[idx] = { ...next[idx], hours: e.target.value };
+                        setMenSlots(next);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 font-mono"
+                    />
+                  </div>
+                  <div className="flex gap-2 items-center">
+                    <input
+                      placeholder="ملاحظة (اختياري)"
+                      value={s.note || ""}
+                      onChange={(e) => {
+                        const next = [...menSlots];
+                        next[idx] = { ...next[idx], note: e.target.value };
+                        setMenSlots(next);
+                      }}
+                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setMenSlots(menSlots.filter((_, i) => i !== idx))}
+                      className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                      title="حذف الفترة"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -761,25 +803,49 @@ export default function OperationsAndSettingsTab({
                 </button>
               </div>
               {womenSlots.map((s, idx) => (
-                <div key={idx} className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-white p-2.5 rounded-xl border border-rose-100 text-xs">
-                  <input
-                    value={s.days}
-                    onChange={(e) => {
-                      const next = [...womenSlots];
-                      next[idx] = { ...next[idx], days: e.target.value };
-                      setWomenSlots(next);
-                    }}
-                    className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 font-bold"
-                  />
-                  <input
-                    value={s.hours}
-                    onChange={(e) => {
-                      const next = [...womenSlots];
-                      next[idx] = { ...next[idx], hours: e.target.value };
-                      setWomenSlots(next);
-                    }}
-                    className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 font-mono"
-                  />
+                <div key={idx} className="space-y-2 bg-white p-3 rounded-xl border border-rose-100 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      placeholder="الأيام"
+                      value={s.days}
+                      onChange={(e) => {
+                        const next = [...womenSlots];
+                        next[idx] = { ...next[idx], days: e.target.value };
+                        setWomenSlots(next);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 font-bold"
+                    />
+                    <input
+                      placeholder="الساعات"
+                      value={s.hours}
+                      onChange={(e) => {
+                        const next = [...womenSlots];
+                        next[idx] = { ...next[idx], hours: e.target.value };
+                        setWomenSlots(next);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 font-mono"
+                    />
+                  </div>
+                  <div className="flex gap-2 items-center">
+                    <input
+                      placeholder="ملاحظة (اختياري)"
+                      value={s.note || ""}
+                      onChange={(e) => {
+                        const next = [...womenSlots];
+                        next[idx] = { ...next[idx], note: e.target.value };
+                        setWomenSlots(next);
+                      }}
+                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setWomenSlots(womenSlots.filter((_, i) => i !== idx))}
+                      className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                      title="حذف الفترة"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

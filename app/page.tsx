@@ -261,13 +261,23 @@ export default function ZeeGymLandingPage() {
                 <span>افتح كارت العضوية والـ QR</span>
               </Link>
               <a
-                href={settings?.googleMapsUrl || "https://share.google/kruDi95hDiH3z9tAZ"}
+                href={`tel:${settings?.phone || "01041497911"}`}
+                className="inline-flex items-center gap-2 px-4 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs transition"
+              >
+                <Phone size={15} className="text-emerald-400" />
+                <span dir="ltr">{settings?.phone || "01041497911"}</span>
+              </a>
+              <a
+                href={
+                  settings?.googleMapsUrl ||
+                  "https://www.bing.com/maps/default.aspx?v=2&where1=8%20Wali%20El%20Ahd%20St.%2C%20Cairo%2C%20Egypt%2C%2011256"
+                }
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 px-4 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition"
               >
                 <MapPin size={15} className="text-rose-600" />
-                <span>الموقع على الخريطة</span>
+                <span>8 شارع ولي العهد - حدائق القبة</span>
               </a>
             </div>
 
@@ -780,8 +790,10 @@ export default function ZeeGymLandingPage() {
               <div>
                 <div className="font-black text-slate-900">ZEE GYM • زي جيم الرياضي</div>
                 <div className="text-[11px] text-slate-500">
-                  {settings?.address || "فرع ZEE GYM الرئيسي — مصر"}
-                  {settings?.phone && settings.phone !== "01000000000" ? ` • ${settings.phone}` : ""}
+                  {settings?.address || "8 شارع ولي العهد - حدائق القبة - القاهرة"} •{" "}
+                  <span dir="ltr" className="font-bold text-emerald-700">
+                    {settings?.phone || "01041497911"}
+                  </span>
                 </div>
               </div>
             </div>

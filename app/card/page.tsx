@@ -20,7 +20,7 @@ import OrcaSignature from "@/components/OrcaSignature";
 import PwaInstallButton from "@/components/PwaInstallButton";
 
 export default function GymSmartCardPage() {
-  const [origin, setOrigin] = useState("https://zee-gym.vercel.app");
+  const [origin, setOrigin] = useState("https://zee-gym-ten.vercel.app");
   const [landingQr, setLandingQr] = useState("");
   const [memberQr, setMemberQr] = useState("");
   const [menSchedule, setMenSchedule] = useState<Array<{ days: string; hours: string; note?: string }>>([]);
@@ -28,7 +28,7 @@ export default function GymSmartCardPage() {
   const [settings, setSettings] = useState<any>(null);
 
   useEffect(() => {
-    const currentOrigin = typeof window !== "undefined" ? window.location.origin : "https://zee-gym.vercel.app";
+    const currentOrigin = typeof window !== "undefined" ? window.location.origin : "https://zee-gym-ten.vercel.app";
     setOrigin(currentOrigin);
 
     Promise.all([
@@ -129,13 +129,11 @@ export default function GymSmartCardPage() {
             <div className="flex flex-col items-center sm:items-end gap-1.5 text-xs text-slate-600">
               <span className="inline-flex items-center gap-1.5 font-bold text-slate-800">
                 <MapPin size={14} className="text-emerald-600" />
-                {settings?.address || "فرع ZEE GYM الرئيسي — مصر"}
+                {settings?.address || "8 شارع ولي العهد - حدائق القبة - القاهرة"}
               </span>
-              {settings?.phone && settings.phone !== "01000000000" && (
-                <span className="font-mono font-bold text-emerald-700" dir="ltr">
-                  {settings.phone}
-                </span>
-              )}
+              <span className="font-mono font-black text-emerald-700" dir="ltr">
+                📞 {settings?.phone || "01041497911"}
+              </span>
               <span className="text-[11px] text-slate-400 font-mono" dir="ltr">
                 {origin}
               </span>

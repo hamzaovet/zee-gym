@@ -42,7 +42,11 @@ async function main() {
     update: {
       gymNameAr: "زي جيم",
       gymNameEn: "ZEE GYM",
-      googleMapsUrl: "https://share.google/kruDi95hDiH3z9tAZ",
+      phone: "01041497911",
+      whatsapp: "201041497911",
+      address: "8 شارع ولي العهد - حدائق القبة - القاهرة",
+      googleMapsUrl:
+        "https://www.bing.com/maps/default.aspx?v=2&where1=8%20Wali%20El%20Ahd%20St.%2C%20Cairo%2C%20Egypt%2C%2011256",
       facebookUrl: "https://www.facebook.com/ZEEGYM1/",
       instagramUrl: "https://www.instagram.com/zeegym1",
       menSchedule: JSON.stringify(menSchedule),
@@ -52,10 +56,11 @@ async function main() {
       id: "default-settings",
       gymNameAr: "زي جيم",
       gymNameEn: "ZEE GYM",
-      phone: "01000000000",
-      whatsapp: "201000000000",
-      address: "فرع ZEE GYM الرئيسي — مصر",
-      googleMapsUrl: "https://share.google/kruDi95hDiH3z9tAZ",
+      phone: "01041497911",
+      whatsapp: "201041497911",
+      address: "8 شارع ولي العهد - حدائق القبة - القاهرة",
+      googleMapsUrl:
+        "https://www.bing.com/maps/default.aspx?v=2&where1=8%20Wali%20El%20Ahd%20St.%2C%20Cairo%2C%20Egypt%2C%2011256",
       facebookUrl: "https://www.facebook.com/ZEEGYM1/",
       instagramUrl: "https://www.instagram.com/zeegym1",
       menSchedule: JSON.stringify(menSchedule),
