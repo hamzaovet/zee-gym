@@ -1,0 +1,314 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../lib/generated/client"
+}
+
+// ----------------------------------------------------
+// 1. STAFF & USERS RBAC (المستخدمين وإدارة الصلاحيات)
+// ----------------------------------------------------
+model User {
+  id              String                 @id @default(cuid())
+  name            String
+  username        String                 @unique // maestro, manager, coach_tarek, coach_sara, reception
+  passwordHash    String                 // 123456789 (plain or hash compatible with existing projects)
+  pin             String                 @default("157230") // 6-digit PIN code
+  phone           String?
+  role            String                 @default("MANAGER") // OWNER, MANAGER, COACH_MEN, COACH_WOMEN, RECEPTION
+  gender          String                 @default("MALE") // MALE, FEMALE
+  permissions     String?                // JSON array of granular permissions
+  isActive        Boolean                @default(true) // Owner Maestro can toggle activation of any account!
+  avatar          String?
+  createdAt       DateTime               @default(now())
+
+  assignedMembers Member[]               @relation("CoachMembers")
+  chatMessages    ChatMessage[]          @relation("StaffChatMessages")
+  workoutPlans    WorkoutDietPlan[]      @relation("CoachWorkoutPlans")
+}
+
+// ----------------------------------------------------
+// 2. GYM MEMBERS (المشتركين والمتدربين)
+// ----------------------------------------------------
+model Member {
+  id              String                 @id @default(cuid())
+  memberCode      String                 @unique // e.g. ZEE-1001
+  name            String
+  phone           String                 @unique
+  email           String?
+  passwordHash    String?
+  verificationCode String?               // 6-digit OTP code sent via Gmail
+  isVerified      Boolean                @default(false)
+  gender          String                 @default("MALE") // MALE, FEMALE
+  allowedSchedule String?                // مواعيد وأيام الحضور المخصصة للعضو (رجالي / حريمي)
+  photoUrl        String?                // Uploaded or URL member photo
+  qrCode          String?                // Unique QR token/payload
+  nationalId      String?
+  emergencyPhone  String?
+  birthDate       DateTime?
+  lockerNumber    String?                // رقم الدولاب / الخزينة
+  assignedCoachId String?
+  assignedCoach   User?                  @relation("CoachMembers", fields: [assignedCoachId], references: [id], onDelete: SetNull)
+  status          String                 @default("ACTIVE") // ACTIVE, FROZEN, EXPIRED, PENDING
+  notes           String?
+  createdAt       DateTime               @default(now())
+
+  subscriptions   Subscription[]
+  attendances     Attendance[]
+  inBodyRecords   InBodyRecord[]
+  workoutPlans    WorkoutDietPlan[]
+  chatMessages    ChatMessage[]
+  sales           Sale[]
+}
+
+// ----------------------------------------------------
+// 3. SUBSCRIPTION PLANS (باقات الاشتراكات)
+// ----------------------------------------------------
+model Plan {
+  id              String                 @id @default(cuid())
+  name            String                 // e.g. "اشتراك شهري عادي", "باقة 3 شهور VIP", "Gold Shark سنوي"
+  category        String                 @default("UNISEX") // MEN, WOMEN, UNISEX, VIP_PT
+  durationDays    Int                    // 30, 90, 180, 365
+  sessionsCount   Int                    @default(0) // 0 for unlimited, or specific number for PT classes
+  price           Float
+  features        String                 // JSON array of strings
+  maxFreezeDays   Int                    @default(0) // عدد أيام التجميد المسموحة
+  isActive        Boolean                @default(true)
+  createdAt       DateTime               @default(now())
+
+  subscriptions   Subscription[]
+}
+
+// ----------------------------------------------------
+// 4. MEMBER SUBSCRIPTIONS (اشتراكات الأعضاء)
+// ----------------------------------------------------
+model Subscription {
+  id              String                 @id @default(cuid())
+  memberId        String
+  member          Member                 @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  planId          String
+  plan            Plan                   @relation(fields: [planId], references: [id], onDelete: Restrict)
+  startDate       DateTime
+  endDate         DateTime
+  price           Float
+  paidAmount      Float
+  remainingAmount Float                  @default(0)
+  status          String                 @default("ACTIVE") // ACTIVE, FROZEN, EXPIRED, CANCELLED
+  freezeDaysUsed  Int                    @default(0)
+  freezeStartDate DateTime?
+  freezeEndDate   DateTime?
+  notes           String?
+  createdAt       DateTime               @default(now())
+}
+
+// ----------------------------------------------------
+// 5. ATTENDANCE & CHECK-INS (تسجيل الحضور والـ QR)
+// ----------------------------------------------------
+model Attendance {
+  id              String                 @id @default(cuid())
+  memberId        String
+  member          Member                 @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  checkInTime     DateTime               @default(now())
+  method          String                 @default("QR_SCAN") // QR_SCAN, MANUAL, BARCODE
+  checkedByName   String?
+  notes           String?
+}
+
+// ----------------------------------------------------
+// 6. EQUIPMENT & DEPRECIATION (أدوات التدريب، الصيانة، والإهلاك)
+// ----------------------------------------------------
+model Equipment {
+  id                  String                 @id @default(cuid())
+  equipmentCode       String                 @unique // e.g. EQ-CAR-01, EQ-WGT-05
+  name                String                 // e.g. "مشاية كهربائية Matrix T50", "سميث ماشين"
+  category            String                 @default("CARDIO") // CARDIO, FREE_WEIGHTS, SELECTORIZED, CROSSFIT, SPA_RECOVERY, OTHER
+  brand               String?
+  purchaseDate        DateTime
+  purchasePrice       Float                  // تكلفة الشراء الأصلية
+  salvageValue        Float                  @default(0) // القيمة التخريدية المتوقعة
+  lifespanYears       Int                    @default(5) // العمر الافتراضي بالسنوات لحساب الإهلاك
+  status              String                 @default("OPERATIONAL") // OPERATIONAL, NEEDS_MAINTENANCE, UNDER_REPAIR, OUT_OF_SERVICE
+  location            String?                // صالة الرجال / صالة السيدات / منطقة الكارديو
+  lastMaintenanceDate DateTime?
+  nextMaintenanceDate DateTime?
+  imageUrl            String?
+  notes               String?
+  createdAt           DateTime               @default(now())
+
+  maintenances        EquipmentMaintenance[]
+}
+
+// ----------------------------------------------------
+// 7. EQUIPMENT MAINTENANCE LOGS (سجلات الصيانة وقطع الغيار)
+// ----------------------------------------------------
+model EquipmentMaintenance {
+  id              String                 @id @default(cuid())
+  equipmentId     String
+  equipment       Equipment              @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  maintenanceDate DateTime               @default(now())
+  type            String                 @default("ROUTINE") // ROUTINE, REPAIR, SPARE_PARTS, OVERHAUL
+  cost            Float                  @default(0)
+  description     String
+  technicianName  String?
+  performedByName String?
+  notes           String?
+  createdAt       DateTime               @default(now())
+}
+
+// ----------------------------------------------------
+// 8. INBODY & FITNESS TRACKING (قياسات إنبادي واللياقة)
+// ----------------------------------------------------
+model InBodyRecord {
+  id              String                 @id @default(cuid())
+  memberId        String
+  member          Member                 @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  recordedDate    DateTime               @default(now())
+  weight          Float                  // كجم
+  height          Float?                 // سم
+  muscleMass      Float?                 // الكتلة العضلية (كجم)
+  bodyFatPercent  Float?                 // نسبة الدهون %
+  visceralFat     Int?                   // الدهون الحشوية (مستوى)
+  waterPercent    Float?                 // نسبة الماء %
+  bmr             Int?                   // معدل الحرق الأساسي (سعرة)
+  bmi             Float?                 // مؤشر كتلة الجسم
+  chest           Float?                 // قياس الصدر
+  waist           Float?                 // قياس الخصر
+  arms            Float?                 // قياس الذراع
+  thighs          Float?                 // قياس الفخذ
+  notes           String?
+}
+
+// ----------------------------------------------------
+// 9. WORKOUT & DIET PLANS (جداول التمارين والأنظمة الغذائية)
+// ----------------------------------------------------
+model WorkoutDietPlan {
+  id              String                 @id @default(cuid())
+  memberId        String
+  member          Member                 @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  coachId         String?
+  coach           User?                  @relation("CoachWorkoutPlans", fields: [coachId], references: [id], onDelete: SetNull)
+  title           String                 // e.g. "برنامج تضخيم وبناء عضلات 4 أيام"
+  planType        String                 @default("COMBINED") // WORKOUT, DIET, COMBINED
+  workoutDetails  String?                // JSON array of days and exercises
+  dietDetails     String?                // JSON array of meals and calories
+  startDate       DateTime               @default(now())
+  endDate         DateTime?
+  isActive        Boolean                @default(true)
+  createdAt       DateTime               @default(now())
+}
+
+// ----------------------------------------------------
+// 10. INTERNAL CHAT (الشات الداخلي بين المتدربين والإدارة/الكوتش)
+// ----------------------------------------------------
+model ChatMessage {
+  id              String                 @id @default(cuid())
+  senderType      String                 // MEMBER, STAFF
+  senderId        String
+  receiverType    String                 // MEMBER, STAFF
+  receiverId      String
+  memberId        String
+  member          Member                 @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  staffId         String?
+  staff           User?                  @relation("StaffChatMessages", fields: [staffId], references: [id], onDelete: SetNull)
+  content         String
+  isRead          Boolean                @default(false)
+  createdAt       DateTime               @default(now())
+}
+
+// ----------------------------------------------------
+// 11. PROTEIN BAR & SUPPLEMENT PRODUCTS (منتجات الكافيتريا والمكملات)
+// ----------------------------------------------------
+model Product {
+  id              String                 @id @default(cuid())
+  code            String                 @unique
+  name            String
+  category        String                 @default("SUPPLEMENTS") // SUPPLEMENTS, DRINKS, SNACKS, ACCESSORIES
+  price           Float
+  cost            Float                  @default(0)
+  stockQuantity   Int                    @default(0)
+  minStockAlert   Int                    @default(5)
+  imageUrl        String?
+  isActive        Boolean                @default(true)
+  createdAt       DateTime               @default(now())
+
+  saleItems       SaleItem[]
+}
+
+// ----------------------------------------------------
+// 12. POS SALES & ITEMS (مبيعات البار والمكملات)
+// ----------------------------------------------------
+model Sale {
+  id              String                 @id @default(cuid())
+  saleNumber      String                 @unique
+  memberId        String?
+  member          Member?                @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  total           Float
+  paidAmount      Float
+  paymentMethod   String                 @default("CASH") // CASH, CARD, WALLET
+  cashierName     String
+  createdAt       DateTime               @default(now())
+
+  items           SaleItem[]
+}
+
+model SaleItem {
+  id              String                 @id @default(cuid())
+  saleId          String
+  sale            Sale                   @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  productId       String
+  product         Product                @relation(fields: [productId], references: [id], onDelete: Restrict)
+  quantity        Int
+  unitPrice       Float
+  total           Float
+}
+
+// ----------------------------------------------------
+// 13. GENERAL TREASURY & EXPENSES (الخزينة العامة والحسابات)
+// ----------------------------------------------------
+model TreasuryTransaction {
+  id              String                 @id @default(cuid())
+  type            String                 // IN, OUT
+  category        String                 // SUBSCRIPTION, POS_SALE, MAINTENANCE, EQUIPMENT_PURCHASE, SALARY, RENT_UTILITIES, OTHER
+  amount          Float
+  description     String
+  reference       String?                // Subscription ID, Sale ID, Maintenance ID
+  paymentMethod   String                 @default("CASH")
+  createdBy       String
+  createdAt       DateTime               @default(now())
+}
+
+// ----------------------------------------------------
+// 14. LEADS & FREE TRIAL INQUIRIES (طلبات التجربة والتسجيل من اللاندينج)
+// ----------------------------------------------------
+model Lead {
+  id              String                 @id @default(cuid())
+  name            String
+  phone           String
+  gender          String                 @default("MALE") // MALE, FEMALE
+  interest        String?                // Bodybuilding, Weight Loss, Zumba, Private PT, Crossfit
+  status          String                 @default("NEW") // NEW, CONTACTED, CONVERTED, CLOSED
+  notes           String?
+  createdAt       DateTime               @default(now())
+}
+
+// ----------------------------------------------------
+// 15. GYM SETTINGS & MEN/WOMEN SCHEDULES (إعدادات الجيم وجداول المواعيد)
+// ----------------------------------------------------
+model GymSettings {
+  id              String                 @id @default("default-settings")
+  gymNameAr       String                 @default("زي جيم")
+  gymNameEn       String                 @default("ZEE GYM")
+  phone           String                 @default("01000000000")
+  whatsapp        String                 @default("201000000000")
+  address         String                 @default("فرع ZEE GYM الرئيسي — مصر")
+  googleMapsUrl   String                 @default("https://share.google/kruDi95hDiH3z9tAZ")
+  facebookUrl     String                 @default("https://www.facebook.com/ZEEGYM1/")
+  instagramUrl    String                 @default("https://www.instagram.com/zeegym1")
+  menSchedule     String                 // JSON array of { days: string, hours: string, note: string }
+  womenSchedule   String                 // JSON array of { days: string, hours: string, note: string }
+  systemLocked    Boolean                @default(false)
+  lockMessage     String                 @default("المنظومة متوقفة مؤقتاً للصيانة من قِبل الإدارة العليا")
+  updatedAt       DateTime               @updatedAt
+}
